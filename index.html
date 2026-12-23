@@ -227,6 +227,41 @@
   .closing .lede { margin: 16px auto 0; max-width: 48ch; color: var(--ink-dim); font-size: 15.5px; }
   .signoff { margin-top: 36px; font-family: var(--mono); font-size: 11px; color: var(--ink-faint); display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 24px; }
   .signoff b { color: var(--ink-dim); font-weight: 500; }
+  /* Open UI-inspired interactions; original MasterVibe colors, type and content. */
+  .stepper { gap: 8px; }
+  .step-dot, .filter-chip { min-height: 44px; color: var(--ink-dim); }
+  .step-dot { cursor: pointer; }
+  .step-dot:disabled { cursor: default; opacity: .64; }
+  .step-dot.active { opacity: 1; color: var(--bg0); }
+  .step-dot:focus-visible, .filter-chip:focus-visible, .btn:focus-visible, .draft-box:focus-visible { outline: 2px solid var(--mint-soft); outline-offset: 3px; }
+  .stage { border-radius: 16px; overflow: hidden; touch-action: pan-y; }
+  .stage .panel.active { animation: mv-enter .24s cubic-bezier(.2,.7,.2,1) both; }
+  .stage[data-direction="back"] .panel.active { --mv-x: -12px; }
+  .stage[data-direction="next"] .panel.active { --mv-x: 12px; }
+  @keyframes mv-enter { from { opacity: .45; transform: translateX(var(--mv-x, 0px)); } to { opacity: 1; transform: none; } }
+  .sim-progress { height: 4px; border-radius: 8px; background: var(--line-strong); overflow: hidden; margin-bottom: 14px; }
+  .sim-progress span { display: block; height: 100%; width: var(--progress, 12.5%); background: var(--mint); border-radius: inherit; transition: width .25s ease; }
+  .sim-demo-note { margin-top: 12px; color: var(--ink-dim); font-size: 13px; }
+  .approved-note.show { display: flex; padding: 10px 12px; border: 1px solid rgba(79,195,209,.38); border-radius: 9px; background: rgba(79,195,209,.08); animation: mv-confirm .25s ease both; }
+  .approved-note .mv-check { display: grid; place-items: center; background: var(--mint); color: var(--bg0); width: 24px; height: 24px; border-radius: 50%; flex: none; }
+  @keyframes mv-confirm { from { opacity: .4; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  #draftBox[contenteditable="false"] { cursor: default; }
+  .stage-foot .btn, .approve-row .btn { min-height: 44px; }
+  .stage-foot > div { flex-wrap: wrap; }
+  #filterCount { color: var(--ink-dim); margin: -12px 0 12px; font-size: 13px; }
+  .product-card:not(.hidden-f) { animation: mv-confirm .22s ease both; }
+  @media(max-width: 540px) {
+    .stage { padding: 22px 16px; min-height: 380px; }
+    .summary-grid { grid-template-columns: 1fr; gap: 16px; }
+    .bignum { font-size: clamp(26px,7vw,38px); overflow-wrap: anywhere; }
+    .stepper { gap: 6px; }
+    .step-dot { flex-grow: 1; }
+    .stage-foot { align-items: center; }
+  }
+  @media(prefers-reduced-motion: reduce) {
+    .stage .panel.active, .approved-note.show, .product-card:not(.hidden-f), .reveal-line { animation: none !important; opacity: 1; transform: none; }
+    .sim-progress span, .btn, .bubble, .rail-node .dot, .rail-line, .step-dot, .filter-chip, .kcard, .product-card, #ringFg { transition: none !important; }
+  }
 </style>
 </head>
 <body>
@@ -291,9 +326,11 @@
       </div>
     </div>
 
-    <div class="stepper" id="stepper"></div>
+    <p class="sim-demo-note">Интерактивная демонстрация: переписка, оплата и суммы в сценарии условные. Сообщения не отправляются.</p>
+    <div class="stepper" id="stepper" role="group" aria-label="Этапы демонстрации"></div>
+    <div class="sim-progress" id="simProgress" role="progressbar" aria-label="Прогресс демонстрации" aria-valuemin="0" aria-valuemax="8" aria-valuenow="1"><span></span></div>
 
-    <div class="stage glass">
+    <div class="stage glass" id="simStage" data-direction="next">
       <div class="panel active" data-step="0">
         <div class="stage-head"><div><span class="stage-role">1 · Lead Hunter находит компанию</span><div class="stage-title">«Фитнес-клуб Дыхание» — первая зацепка</div></div><span class="example-tag">пример</span></div>
         <div class="stage-body">
@@ -322,7 +359,7 @@
         <div class="stage-head"><div><span class="stage-role">4 · Основатель · решаете вы</span><div class="stage-title">Черновик для «Фитнес-клуба Дыхание» готов</div></div></div>
         <div class="stage-body">
           <div class="edit-hint reveal-line" style="animation-delay:.02s">✎ не нравится слово — кликните в текст и поправьте, прежде чем утвердить</div>
-          <div class="draft-box reveal-line" id="draftBox" contenteditable="true" spellcheck="false" style="animation-delay:.05s">
+          <div class="draft-box reveal-line" id="draftBox" role="textbox" aria-label="Черновик сообщения" aria-multiline="true" contenteditable="true" spellcheck="false" style="animation-delay:.05s">
             «Здравствуйте! Пишу от MasterVibe — мы делаем AI-инструменты, которые помогают
             бизнесу не терять входящие заявки. Заметили, что в Instagram «Фитнес-клуба
             Дыхание» вопросы под постами иногда остаются без ответа пару дней — подумал,
@@ -330,10 +367,10 @@
             за 2 минуты показать, как это работает?»
           </div>
           <div class="approve-row reveal-line" style="animation-delay:.3s">
-            <button class="btn" id="approveBtn" onclick="approveDraft()">Утвердить и отправить</button>
-            <span class="approved-note" id="approvedNote">✓ отправлено — ровно в этом виде</span>
+            <button class="btn" id="approveBtn" onclick="approveDraft()">Утвердить демо-сообщение</button>
+            <span class="approved-note" id="approvedNote" role="status"><span class="mv-check" aria-hidden="true">✓</span> Черновик утверждён. Реальной отправки нет.</span>
           </div>
-          <p class="hint reveal-line" style="animation-delay:.45s">Ни одно сообщение клиенту не уходит без этого клика. За весь день — именно он.</p>
+          <p class="hint reveal-line" style="animation-delay:.45s">В реальной системе этот шаг требует согласования. Здесь согласование только разблокирует следующий этап.</p>
         </div>
       </div>
       <div class="panel" data-step="4">
@@ -386,7 +423,7 @@
     </div>
 
     <div class="stage-foot">
-      <span class="hint" id="footHint">Шаг 1 из 7</span>
+      <span class="hint" id="footHint" aria-live="polite">Шаг 1 из 8</span>
       <div style="display:flex; gap:10px;">
         <button class="btn ghost" id="backBtn" onclick="prevStep()">← Назад</button>
         <button class="btn" id="nextBtn" onclick="nextStep()">Далее →</button>
@@ -447,15 +484,16 @@
   <section class="divider col fade">
     <div class="kicker">Что это уже продаёт</div>
     <h2 class="title">Не один продукт. Линейка</h2>
-    <p class="lede-col">Двенадцать направлений в одном каталоге. Нажмите тег, чтобы отфильтровать.</p>
+    <p class="lede-col">Решения в одном каталоге. Выберите направление, чтобы отфильтровать.</p>
     <div class="filters" id="filters">
-      <span class="filter-chip active" data-f="all">Все</span>
-      <span class="filter-chip" data-f="AI-продажи">AI-продажи</span>
-      <span class="filter-chip" data-f="Финансы">Финансы</span>
-      <span class="filter-chip" data-f="Операционка">Операционка</span>
-      <span class="filter-chip" data-f="Качество">Качество</span>
-      <span class="filter-chip" data-f="Платформа">Платформа</span>
+      <button type="button" class="filter-chip active" data-f="all" aria-pressed="true">Все</button>
+      <button type="button" class="filter-chip" data-f="AI-продажи" aria-pressed="false">AI-продажи</button>
+      <button type="button" class="filter-chip" data-f="Финансы" aria-pressed="false">Финансы</button>
+      <button type="button" class="filter-chip" data-f="Операционка" aria-pressed="false">Операционка</button>
+      <button type="button" class="filter-chip" data-f="Качество" aria-pressed="false">Качество</button>
+      <button type="button" class="filter-chip" data-f="Платформа" aria-pressed="false">Платформа</button>
     </div>
+    <p id="filterCount" role="status" aria-live="polite">Показано 9 решений</p>
     <div class="grid-products" id="productGrid">
       <a class="product-card glass" data-tag="AI-продажи" href="https://mastervibe-kz.netlify.app/tabysker/demo/" target="_blank" rel="noopener"><div class="name">Tabysker</div><div class="desc">AI-продавец в WhatsApp, Telegram и Instagram — понимает голосовые, передаёт менеджеру то, что требует человека.</div><div class="card-foot"><span class="tag">AI-продажи</span><span class="open-link">смотреть →</span></div></a>
       <a class="product-card glass" data-tag="Операционка" href="https://mastervibe-kz.netlify.app/digital-admin/" target="_blank" rel="noopener"><div class="name">Цифровой администратор</div><div class="desc">Посещаемость, абонементы, оплаты и напоминания родителям — для клубов и школ.</div><div class="card-foot"><span class="tag">Операционка</span><span class="open-link">смотреть →</span></div></a>
@@ -507,10 +545,17 @@
   // Sales Desk, Revenue) подсвечивать на каждом шаге — два последних шага оба про Revenue.
   var STEP_TO_RAIL = [0, 1, 2, 3, 4, 5, 6, 6];
   var current = 0, maxVisited = 0, approved = false;
+  var stage = document.getElementById('simStage');
+  var draft = document.getElementById('draftBox');
+  var initialDraft = draft.textContent.trim();
+  var animationTimers = [];
+  function reducedMotion() { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  function stopAnimations() { animationTimers.forEach(clearTimeout); animationTimers = []; }
+  function later(fn, delay) { animationTimers.push(setTimeout(fn, delay)); }
 
   var stepperEl = document.getElementById('stepper');
   STEPS.forEach(function (s, i) {
-    var d = document.createElement('span');
+    var d = document.createElement('button'); d.type = 'button'; d.setAttribute('aria-controls', 'simStage');
     d.className = 'step-dot'; d.textContent = s.label; d.dataset.i = i;
     d.addEventListener('click', function () { if (i <= maxVisited) goTo(i); });
     stepperEl.appendChild(d);
@@ -520,6 +565,8 @@
     Array.prototype.forEach.call(stepperEl.children, function (d, i) {
       d.classList.toggle('active', i === current);
       d.classList.toggle('done', i <= maxVisited && i !== current);
+      d.disabled = i > maxVisited;
+      if (i === current) d.setAttribute('aria-current', 'step'); else d.removeAttribute('aria-current');
     });
   }
 
@@ -540,14 +587,24 @@
 
   function setRing(pct) {
     var c = 326.7;
-    document.getElementById('ringFg').style.transition = 'stroke-dashoffset 1s ease';
+    document.getElementById('ringFg').style.transition = reducedMotion() ? 'none' : 'stroke-dashoffset .55s ease';
     document.getElementById('ringFg').setAttribute('stroke-dashoffset', String(c - (c * pct) / 100));
     document.getElementById('ringPct').textContent = Math.round(pct) + '%';
   }
 
   function goTo(i) {
+    if (!Number.isInteger(i) || i < 0 || i >= STEPS.length || (i > 3 && !approved)) return;
+    stopAnimations();
+    stage.dataset.direction = i < current ? 'back' : 'next';
     current = i; if (i > maxVisited) maxVisited = i;
-    document.querySelectorAll('.panel').forEach(function (p) { p.classList.toggle('active', Number(p.dataset.step) === i); });
+    var progress = document.getElementById('simProgress');
+    progress.setAttribute('aria-valuenow', String(i + 1));
+    progress.style.setProperty('--progress', ((i + 1) / STEPS.length * 100) + '%');
+    document.querySelectorAll('.panel').forEach(function (p) {
+      var active = Number(p.dataset.step) === i;
+      p.classList.toggle('active', active);
+      p.setAttribute('aria-hidden', String(!active));
+    });
     document.getElementById('footHint').textContent = 'Шаг ' + (i + 1) + ' из ' + STEPS.length;
     document.getElementById('backBtn').disabled = i === 0;
     var nextBtn = document.getElementById('nextBtn');
@@ -558,33 +615,58 @@
     renderRail();
     if (i === 4) playChat();
     if (i === 5) playKanban();
-    if (i === 6) {
-      setRing(70.4);
-      document.getElementById('ringAmount').textContent = '3 520 000 ₸';
-      document.getElementById('briefActual').textContent = '3 520 000 ₸';
-      document.getElementById('briefGap').textContent = '1 480 000 ₸';
-    }
+    var paid = i >= 6;
+    setRing(paid ? 70.4 : 62);
+    document.getElementById('ringAmount').textContent = paid ? '3 520 000 ₸' : '3 100 000 ₸';
+    document.getElementById('briefActual').textContent = paid ? '3 520 000 ₸' : '3 100 000 ₸';
+    document.getElementById('briefGap').textContent = paid ? '1 480 000 ₸' : '1 900 000 ₸';
     var panel = document.querySelector('.panel.active');
     if (panel) panel.querySelectorAll('.reveal-line').forEach(function (el) { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; });
   }
 
-  window.nextStep = function () { if (current < STEPS.length - 1) goTo(current + 1); };
+  window.nextStep = function () { if (current < STEPS.length - 1 && (current !== 3 || approved)) goTo(current + 1); };
   window.prevStep = function () { if (current > 0) goTo(current - 1); };
   window.approveDraft = function () {
+    if (current !== 3 || approved || !draft.textContent.trim()) return;
     approved = true;
+    draft.setAttribute('contenteditable','false');
     document.getElementById('approvedNote').classList.add('show');
     document.getElementById('approveBtn').disabled = true;
     document.getElementById('nextBtn').disabled = false;
     document.getElementById('nextBtn').textContent = 'Далее →';
-    setTimeout(function () { if (current === 3) nextStep(); }, 650);
+    document.getElementById('nextBtn').focus({preventScroll:true});
   };
   window.restartSim = function () {
-    approved = false; maxVisited = 0; setRing(62);
+    approved = false; maxVisited = 0;
+    draft.textContent = initialDraft;
+    draft.setAttribute('contenteditable','true');
+    document.getElementById('approvedNote').classList.remove('show');
+    document.getElementById('approveBtn').disabled = false;
+    setRing(62);
     document.getElementById('ringAmount').textContent = '3 100 000 ₸';
     document.getElementById('briefActual').textContent = '3 100 000 ₸';
     document.getElementById('briefGap').textContent = '1 900 000 ₸';
     goTo(0);
+    document.getElementById('stepper').firstElementChild.focus({preventScroll:true});
   };
+
+  draft.addEventListener('input', function () {
+    document.getElementById('approveBtn').disabled = approved || !draft.textContent.trim();
+  });
+  // Touch swipe is optional; vertical page scrolling and editable text remain available.
+  var gesture = null;
+  stage.addEventListener('pointerdown', function (e) {
+    if(e.pointerType !== 'touch' || e.target.closest('button, a, [contenteditable]')) return;
+    gesture = {id:e.pointerId,x:e.clientX,y:e.clientY};
+  });
+  stage.addEventListener('pointercancel', function () {gesture = null;});
+  stage.addEventListener('pointerup', function (e) {
+    if(!gesture || gesture.id !== e.pointerId) return;
+    var dx=e.clientX-gesture.x, dy=e.clientY-gesture.y; gesture=null;
+    if(Math.abs(dx)<65 || Math.abs(dx)<Math.abs(dy)*1.5) return;
+    if(dx<0) window.nextStep(); else window.prevStep();
+  });
+  stage.addEventListener('pointerleave',function(){gesture=null;});
 
   function playChat() {
     var bubbles = document.querySelectorAll('#chatBox .bubble'); var dots = document.getElementById('typingDots');
@@ -594,15 +676,15 @@
     var delay = 250;
     bubbles.forEach(function (b) {
       var isAi = b.classList.contains('ai');
-      if (isAi) setTimeout(function () { dots.classList.add('show'); }, delay - 180);
-      setTimeout(function () { b.classList.add('show'); dots.classList.remove('show'); }, delay);
+      if (isAi) later(function () { dots.classList.add('show'); }, delay - 180);
+      later(function () { b.classList.add('show'); dots.classList.remove('show'); }, delay);
       delay += isAi ? 820 : 520;
     });
   }
   function playKanban() {
     var cards = document.querySelectorAll('#kanban .kcard'); cards.forEach(function (c) { c.classList.remove('live'); });
     var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    cards.forEach(function (c, i) { setTimeout(function () { c.classList.add('live'); }, reduced ? 0 : i * 260 + 120); });
+    cards.forEach(function (c, i) { if (reduced) c.classList.add('live'); else later(function () { c.classList.add('live'); }, i * 120 + 70); });
   }
 
   setRing(62);
@@ -611,9 +693,16 @@
   var chips = document.querySelectorAll('.filter-chip'), cards = document.querySelectorAll('#productGrid .product-card');
   chips.forEach(function (chip) {
     chip.addEventListener('click', function () {
-      chips.forEach(function (c) { c.classList.remove('active'); }); chip.classList.add('active');
+      chips.forEach(function (c) { c.classList.remove('active'); c.setAttribute('aria-pressed','false'); });
+      chip.classList.add('active'); chip.setAttribute('aria-pressed','true');
       var f = chip.dataset.f;
-      cards.forEach(function (card) { card.classList.toggle('hidden-f', f !== 'all' && card.dataset.tag !== f); });
+      var shown=0;
+      cards.forEach(function (card) {
+        var matches = f === 'all' || card.dataset.tag === f;
+        card.classList.toggle('hidden-f', !matches);
+        if(matches) shown++;
+      });
+      document.getElementById('filterCount').textContent = 'Показано: ' + shown;
     });
   });
 
@@ -630,3 +719,4 @@
 </script>
 </body>
 </html>
+
